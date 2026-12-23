@@ -19,7 +19,7 @@ Carlos (dueño del SaaS) cobra una **suscripción mensual a cada negocio** vía 
 | UI | shadcn/ui + Tailwind |
 | Pagos (SaaS → negocio) | Stripe (Subscriptions + Billing Portal, **no** Stripe Connect) |
 | Email transaccional | Resend (o Postmark como alternativa) |
-| WhatsApp | Meta WhatsApp Cloud API directa (sin intermediario; antes Twilio) |
+| WhatsApp | Twilio (WhatsApp con Content Templates); Meta Cloud API directa como alternativa |
 | Hosting | Vercel |
 | Repo | GitHub |
 | Dominio/DNS | Cloudflare → `reservaprimero.com` apuntando a Vercel |
@@ -151,7 +151,7 @@ Esta es la lista completa de lo que hace ReservaSimple hoy. Tú decides qué mov
 ## 8. Sistema de notificaciones (Email + WhatsApp)
 
 - **Email**: Resend. Templates para confirmación, recordatorio y cancelación.
-- **WhatsApp**: Cloud API de Meta, directa y sin intermediario (se descartó Twilio por su comisión por mensaje). Un único número de ReservaPrimero para todos los negocios; un número por negocio exigiría ser Tech Provider + Embedded Signup (Fase 3). Los mensajes que inicia el negocio sólo pueden ser plantillas aprobadas (`cita_confirmada`, `cita_reagendada`, `cita_recordatorio`, `cita_cancelada`, categoría Utility; texto en DEPLOY.md). El destinatario sale de `customers.phone_key` (E.164).
+- **WhatsApp**: vía **Twilio** (Meta bloqueó el alta directa del negocio; sin cuota mensual, se paga por mensaje). `sendWhatsApp` elige proveedor por las credenciales: Twilio si están `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`, si no la Cloud API de Meta directa (código conservado). Con Twilio cada plantilla se envía por su Content SID (`TWILIO_CONTENT_SIDS`) y los fallos de entrega llegan a `/api/webhooks/twilio` (firma verificada). Un único número de ReservaPrimero para todos los negocios; un número por negocio exigiría ser Tech Provider + Embedded Signup (Fase 3). Los mensajes que inicia el negocio sólo pueden ser plantillas aprobadas (`cita_confirmada`, `cita_reagendada`, `cita_recordatorio`, `cita_cancelada`, categoría Utility; texto en DEPLOY.md). El destinatario sale de `customers.phone_key` (E.164).
 - **Recordatorios programados**: pg_cron en Supabase llama cada 30 min a `/api/cron/reminders` (no Vercel Cron: en Hobby sólo hay crons diarios y uno más frecuente bloquea el despliegue) que revisa citas próximas y dispara recordatorios según reglas configurables (ej. 24h antes, 2h antes).
 - Registrar cada envío en `notifications_log` para trazabilidad y para evitar duplicados/reintentos.
 - **Avisos al equipo** (dueño y staff): correo + **push web** (Web Push con VAPID, `lib/notifications/push.ts`), nunca WhatsApp — el push no cuesta por mensaje. Una fila de `push_subscriptions` por dispositivo; se activa en Mi cuenta. El panel es una web app instalable (`public/app.webmanifest`, `public/sw.js`), sólo en paneles y login, no en las páginas públicas de reserva. En iPhone requiere agregarla a la pantalla de inicio (iOS 16.4+).
@@ -219,6 +219,11 @@ NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
 
 RESEND_API_KEY=
 
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_WHATSAPP_FROM=
+TWILIO_CONTENT_SIDS=
+
 WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_TEMPLATE_LANG=es
@@ -257,7 +262,7 @@ CRON_SECRET=
 - [X] Dashboard staff (solo sus citas) — `/staff` reusa la agenda (día/semana); RLS limita a las citas del propio staff, que puede marcar no asistió o cancelada. Con permisos del admin: agenda del equipo, `/staff/nueva-reserva`, `/staff/clientes` (mismas pantallas que el admin).
 - [X] Dashboard superadmin (negocios, activar/suspender, planes) — `/superadmin` (métricas + tabla de negocios + suspender/reactivar + borrar: sólo suspendidos, escribiendo el slug; cancela Stripe, borra imágenes, datos en cascada y las cuentas de dueño y staff) y `/superadmin/planes` (editar planes). MRR vía Stripe queda para el bloque de Stripe.
 - [~] Integración email (Resend) — confirmación + recordatorios — código completo en modo protegido (no-op sin `RESEND_API_KEY`); enganchado a reserva/confirmación/cancelación/reagendado/recordatorio. Falta pegar credenciales.
-- [~] Integración WhatsApp (Meta Cloud API) — confirmación + reagendado + recordatorios + cancelación con plantillas — código completo en modo protegido; solo se envía si el plan incluye la feature. Falta alta en Meta, token permanente y aprobar las 4 plantillas (DEPLOY.md §6).
+- [~] Integración WhatsApp (Twilio; Meta directo como alternativa) — confirmación + reagendado + recordatorios + cancelación con plantillas — código completo en modo protegido; solo se envía si el plan incluye la feature. Falta alta del sender en Twilio, aprobar las 4 plantillas en Content Template Builder y pegar las variables (DEPLOY.md §6a).
 - [~] Recordatorios programados — `app/api/cron/reminders` (24h y 2h antes + resumen diario), protegido por `CRON_SECRET`. Lo dispara pg_cron cada 30 min (migración `reminders_pg_cron`); falta aplicar la migración y cargar `app_url` + `cron_secret` en Vault (DEPLOY.md §5).
 - [~] Stripe Subscriptions (Checkout, Billing Portal, webhook, enforcement de límite Free) — código completo en modo protegido: checkout/portal/webhook + límite del plan Free ACTIVO. Falta pegar claves de Stripe y el price_id de Premium (en /superadmin/planes).
 - [~] Anti-spam (Turnstile + rate limiting) — rate limiting en memoria activo; Turnstile en modo protegido (widget + verify, no-op sin claves). Falta pegar claves de Cloudflare.
