@@ -126,36 +126,11 @@ y quitar el job con `select cron.unschedule('reservaprimero-reminders');`.
 Las dos cosas a la vez no rompen nada (los envíos son idempotentes), pero
 duplican trabajo.
 
-## 6. WhatsApp
+## 6. WhatsApp (Cloud API de Meta)
 
 Sale todo desde **un único número de ReservaPrimero**; el nombre del negocio va
 dentro del mensaje. Sólo se envía a clientes de negocios cuyo plan tenga
 `features.whatsapp = true`.
-
-Dos proveedores, mismo código (`lib/notifications/whatsapp.ts`): si están
-`TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN` se usa **Twilio**; si no, Meta
-directo. Las plantillas (texto más abajo) son las mismas en los dos.
-
-### 6a. Vía Twilio (actual)
-
-1. En [console.twilio.com](https://console.twilio.com) copia **Account SID** y
-   **Auth Token** → `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`.
-2. *Messaging → Senders → WhatsApp senders → Create new sender*: da de alta el
-   número (no puede estar en la app de WhatsApp). Twilio guía el alta con la
-   cuenta de negocio de Meta, que tiene que tener el perfil completo. El
-   número con `+` → `TWILIO_WHATSAPP_FROM` (o el SID `MG…` de un Messaging
-   Service, si lo usas).
-3. *Messaging → Content Template Builder*: crea las cuatro plantillas de
-   abajo, tipo **Text**, idioma **Spanish**, variables `{{1}}`…`{{n}}` en el
-   mismo orden, y envíalas a aprobación de WhatsApp como **Utility**. Copia el
-   **Content SID** (`HX…`) de cada una →
-   `TWILIO_CONTENT_SIDS={"cita_confirmada":"HX…","cita_reagendada":"HX…","cita_recordatorio":"HX…","cita_cancelada":"HX…"}`
-   (una sola línea).
-4. Los avisos de entrega llegan solos a `/api/webhooks/twilio` (cada envío
-   indica esa URL y se verifica la firma con el Auth Token); los fallos quedan
-   en los logs de Vercel como `[whatsapp/twilio]`.
-
-### 6b. Vía Meta directo
 
 1. En [business.facebook.com](https://business.facebook.com) verifica el
    negocio y crea una app de tipo *Business* con el producto **WhatsApp**.
