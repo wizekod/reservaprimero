@@ -158,53 +158,53 @@ dentro del mensaje. Sólo se envía a clientes de negocios cuyo plan tenga
 
 **`cita_confirmada`**
 ```
-Hola {{1}}, tu cita en {{2}} está confirmada.
+¡Hola, {{1}}! 👋 Tu cita en *{{2}}* está confirmada ✅
 
-Servicio: {{3}}
-Fecha: {{4}}
-Con: {{5}}
+✨ Servicio: {{3}}
+📅 Fecha: {{4}}
+👤 Con: {{5}}
 
-Para cancelar o reagendar: {{6}}
+¿Necesitas cancelar o cambiar el horario? Hazlo aquí: {{6}}
 
-¡Te esperamos!
+¡Te esperamos! 😊
 ```
 
 **`cita_reagendada`**
 ```
-Hola {{1}}, tu cita en {{2}} fue reagendada.
+¡Hola, {{1}}! 🔄 Tu cita en *{{2}}* ya tiene nuevo horario.
 
-Servicio: {{3}}
-Nueva fecha: {{4}}
-Con: {{5}}
+✨ Servicio: {{3}}
+📅 Nueva fecha: {{4}}
+👤 Con: {{5}}
 
-Para cancelar o reagendar: {{6}}
+Si necesitas otro cambio o cancelar: {{6}}
 
-¡Te esperamos!
+¡Nos vemos pronto! 😊
 ```
 
 **`cita_recordatorio`**
 ```
-Hola {{1}}, te recordamos tu cita en {{2}}.
+¡Hola, {{1}}! ⏰ Te recordamos tu próxima cita en *{{2}}*.
 
-Servicio: {{3}}
-Fecha: {{4}}
-Con: {{5}}
+✨ Servicio: {{3}}
+📅 Fecha: {{4}}
+👤 Con: {{5}}
 
-Si necesitas cancelar o reagendar: {{6}}
+¿Surgió algún imprevisto? Puedes cancelar o reagendar aquí: {{6}}
 
-¡Nos vemos pronto!
+¡Te esperamos! 😊
 ```
 
 **`cita_cancelada`**
 ```
-¡Hola! *{{1}}*, te confirmamos que tu cita en *{{2}}* del *{{3}}* ha sido cancelada.
+¡Hola, {{1}}! 👋 Tu cita en *{{2}}* del {{3}} fue cancelada.
 
-Cuando gustes, puedes agendar una nueva cita aquí: 👇🏻
-
+Cuando quieras volver, agenda una nueva cita aquí 👇
 🔗 {{4}}
 
-¡Será un gusto atenderte!
+¡Será un gusto atenderte! 💙
 ```
+Las plantillas Utility admiten como máximo 6 emojis.
 Ejemplos para la revisión de Meta: `María`, `Piedi Podología`,
 `jueves, 16 de octubre, 10:00`, `https://reservaprimero.com/piedipodologia`.
 
