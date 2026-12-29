@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAllPages } from "@/lib/supabase/paginate";
 import {
   billingState,
   todayInMexico,
@@ -67,17 +68,21 @@ export async function getBusinessBilling(
   };
 }
 
-/** Estado de cobro de varios negocios con una sola consulta de pagos. */
+/** Estado de cobro de varios negocios; los pagos se leen por páginas. */
 export async function billingStates(
   businesses: { id: string; billing_start_date: string | null }[],
 ): Promise<Map<string, BillingState>> {
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("subscription_payments")
-    .select("business_id, period_start, period_end");
+  const data = await fetchAllPages((from, to) =>
+    admin
+      .from("subscription_payments")
+      .select("business_id, period_start, period_end")
+      .order("id")
+      .range(from, to),
+  );
 
   const byBusiness = new Map<string, ManualPayment[]>();
-  for (const p of data ?? []) {
+  for (const p of data) {
     const list = byBusiness.get(p.business_id) ?? [];
     list.push(p);
     byBusiness.set(p.business_id, list);

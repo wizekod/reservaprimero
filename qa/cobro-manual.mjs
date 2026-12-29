@@ -48,6 +48,22 @@ ok(nextAnniversary("2027-03-01", "2027-01-15") === "2027-03-01",
 ok(/^\d{4}-\d{2}-\d{2}$/.test(todayInMexico()), "hoy como YYYY-MM-DD");
 ok(todayInMexico(new Date("2027-01-01T05:00:00Z")) === "2026-12-31", "hoy en Ciudad de México, no UTC");
 
+section("lectura por páginas");
+const { fetchAllPages } = await jiti.import("../lib/supabase/paginate.ts");
+const all = Array.from({ length: 2345 }, (_, i) => i);
+const calls = [];
+const got = await fetchAllPages(async (from, to) => {
+  calls.push([from, to]);
+  return { data: all.slice(from, to + 1), error: null };
+}, 1000);
+ok(got.length === 2345 && got.at(-1) === 2344, "junta todas las páginas, no sólo las primeras 1000");
+ok(calls.length === 3 && calls[1][0] === 1000 && calls[1][1] === 1999, "pide rangos consecutivos");
+let threw = false;
+try {
+  await fetchAllPages(async () => ({ data: null, error: { message: "x" } }), 1000);
+} catch { threw = true; }
+ok(threw, "un error de la consulta no se toma como lista vacía");
+
 section("base de datos");
 const SLUG = `qa-cobro-${RUN}`;
 const biz = await insert("businesses", {
