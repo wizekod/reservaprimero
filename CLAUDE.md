@@ -54,7 +54,8 @@ Tabla `profiles` (extiende `auth.users` de Supabase) con columna `role` (`supera
 Tablas principales (nombres sugeridos, ajustables):
 
 - **`profiles`** — id (=auth.users.id), role, full_name, phone, business_id (nullable), avatar_url, created_at
-- **`businesses`** — id, slug (unique), name, timezone, logo_path, brand_color, phone, address, status (`active`/`suspended`/`trial`), plan_id, stripe_customer_id, stripe_subscription_id, subscription_status, trial_ends_at, created_at
+- **`businesses`** — id, slug (unique), name, timezone, logo_path, brand_color, phone, address, status (`active`/`suspended`/`trial`), plan_id, stripe_customer_id, stripe_subscription_id, subscription_status, trial_ends_at, billing_start_date, created_at
+- **`subscription_payments`** — id, business_id, period_start, period_end (exclusivo), amount, paid_on, note, created_at — cobro manual, un renglón por mes pagado
 - **`subscription_plans`** — id, name (`Free`, `Premium`, etc.), stripe_price_id, monthly_booking_limit (null = ilimitado), price, features (jsonb)
 - **`services`** — id, business_id, name, description, duration_minutes, price, color, **image_path**, active, buffer_minutes (opcional)
 - **`staff_members`** — id, business_id, profile_id, display_name, active, invited_email, **color**, **avatar_path**
@@ -156,8 +157,11 @@ Esta es la lista completa de lo que hace ReservaSimple hoy. Tú decides qué mov
 - Registrar cada envío en `notifications_log` para trazabilidad y para evitar duplicados/reintentos.
 - **Avisos al equipo** (dueño y staff): correo + **push web** (Web Push con VAPID, `lib/notifications/push.ts`), nunca WhatsApp — el push no cuesta por mensaje. Una fila de `push_subscriptions` por dispositivo; se activa en Mi cuenta. El panel es una web app instalable (`public/app.webmanifest`, `public/sw.js`), sólo en paneles y login, no en las páginas públicas de reserva. En iPhone requiere agregarla a la pantalla de inicio (iOS 16.4+).
 
-## 9. Suscripciones y cobros (Stripe — SaaS al negocio)
+## 9. Suscripciones y cobros (SaaS al negocio)
 
+**Ahora: cobro manual** (`BILLING_MODE = "manual"` en `lib/billing/mode.ts`; Stripe en pausa, su código se conserva). Carlos cobra por fuera (transferencia/efectivo) y lo lleva en `/superadmin/negocios/[id]`: elige el plan, la fecha de inicio (`businesses.billing_start_date`) y registra cada mes pagado en `subscription_payments` (sólo `service_role`; `period_end` exclusivo, único por `(business_id, period_start)`). Los periodos van por aniversario desde la fecha de inicio (31-ene → 28/29-feb → 31-mar) y el estado (*Al corriente* / *Por vencer* ≤ 5 días / *Vencido*) lo calcula `lib/billing/manual.ts` con "hoy" en `America/Mexico_City`. No hay suspensión automática: Carlos suspende a mano. El negocio ve su plan y hasta cuándo pagó en "Mi suscripción", sin botones de Stripe.
+
+**Stripe (en pausa):**
 - Stripe **Subscriptions** estándar (no Connect, ya que el pago es del negocio hacia ti, no hacia clientes finales).
 - Al menos 2 planes: `Free` (límite de reservas/mes, ej. 30) y `Premium` (ilimitado + features avanzadas de Fase 2).
 - Stripe Checkout para alta/upgrade de plan.
@@ -259,7 +263,8 @@ CRON_SECRET=
 - [~] Integración email (Resend) — confirmación + recordatorios — código completo en modo protegido (no-op sin `RESEND_API_KEY`); enganchado a reserva/confirmación/cancelación/reagendado/recordatorio. Falta pegar credenciales.
 - [~] Integración WhatsApp (Meta Cloud API) — confirmación + reagendado + recordatorios + cancelación con plantillas — código completo en modo protegido; solo se envía si el plan incluye la feature. Falta alta en Meta, token permanente y aprobar las 4 plantillas (DEPLOY.md §6).
 - [~] Recordatorios programados — `app/api/cron/reminders` (24h y 2h antes + resumen diario), protegido por `CRON_SECRET`. Lo dispara pg_cron cada 30 min (migración `reminders_pg_cron`); falta aplicar la migración y cargar `app_url` + `cron_secret` en Vault (DEPLOY.md §5).
-- [~] Stripe Subscriptions (Checkout, Billing Portal, webhook, enforcement de límite Free) — código completo en modo protegido: checkout/portal/webhook + límite del plan Free ACTIVO. Falta pegar claves de Stripe y el price_id de Premium (en /superadmin/planes).
+- [X] Cobro manual de suscripciones — `/superadmin/negocios/[id]` (plan, fecha de inicio, pagos e historial; estado de cobro en el listado; métrica "Cobrado este mes").
+- [~] Stripe Subscriptions (Checkout, Billing Portal, webhook, enforcement de límite Free) — **en pausa** (`BILLING_MODE`); código completo en modo protegido: checkout/portal/webhook + límite del plan Free ACTIVO. Falta pegar claves de Stripe y el price_id de Premium (en /superadmin/planes).
 - [~] Anti-spam (Turnstile + rate limiting) — rate limiting en memoria activo; Turnstile en modo protegido (widget + verify, no-op sin claves). Falta pegar claves de Cloudflare.
 - [~] QA end-to-end + deploy a producción — suite E2E (15 scripts, ~228 checks) en verde contra Supabase real; typecheck/lint/build ok. Deploy y activación de servicios: ver DEPLOY.md (acciones de Carlos en Vercel/Stripe/Resend/Meta/Cloudflare).
 

@@ -76,6 +76,8 @@ sus propios negocios con slug `qa-…` y los borra al terminar.
 
 ## 4. Stripe
 
+> **En pausa.** Hoy el cobro es manual (`BILLING_MODE` en `lib/billing/mode.ts`): se registra en `/superadmin/negocios/[id]`. Estos pasos sólo hacen falta al volver a Stripe.
+
 1. Crea un **producto "Premium"** con un **precio recurrente mensual**.
 2. Pega el `price_id` en `/superadmin/planes` (campo *Stripe price ID* del plan
    Premium).
