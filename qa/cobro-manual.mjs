@@ -6,7 +6,9 @@
  */
 import { createJiti } from "../node_modules/jiti/lib/jiti.mjs";
 
-import { ok, section, summary } from "./lib.mjs";
+import {
+  RUN, asUser, createUser, deleteBusiness, deleteUser, insert, ok, rest, section, summary,
+} from "./lib.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const jiti = createJiti(import.meta.url, { alias: { "@": ROOT } });
@@ -45,5 +47,57 @@ ok(nextAnniversary("2027-03-01", "2027-01-15") === "2027-03-01",
   "inicio movido después de lo pagado: cierra en la fecha de inicio");
 ok(/^\d{4}-\d{2}-\d{2}$/.test(todayInMexico()), "hoy como YYYY-MM-DD");
 ok(todayInMexico(new Date("2027-01-01T05:00:00Z")) === "2026-12-31", "hoy en Ciudad de México, no UTC");
+
+section("base de datos");
+const SLUG = `qa-cobro-${RUN}`;
+const biz = await insert("businesses", {
+  name: "QA Cobro", slug: SLUG, status: "trial", timezone: "America/Mexico_City",
+  billing_start_date: "2027-01-15",
+});
+const owner = await createUser(`qa-cobro-${RUN}@example.com`);
+try {
+  await rest(`profiles?id=eq.${owner.uid}`, {
+    method: "PATCH", body: JSON.stringify({ business_id: biz.id }),
+  });
+  const pay = (extra = {}) =>
+    rest("subscription_payments", {
+      method: "POST",
+      body: JSON.stringify({
+        business_id: biz.id, period_start: "2027-01-15", period_end: "2027-02-15",
+        amount: 499, paid_on: "2027-01-14", note: "transferencia", ...extra,
+      }),
+    });
+  ok((await pay()).status === 201, "registra un pago");
+  ok((await pay()).status === 409, "el mismo mes dos veces se rechaza");
+  ok((await pay({ period_start: "2027-03-15", period_end: "2027-03-15" })).status === 400,
+    "el periodo debe terminar después de empezar");
+  ok((await pay({ period_start: "2027-04-15", period_end: "2027-05-15", amount: -1 })).status === 400,
+    "monto negativo se rechaza");
+
+  const asOwner = asUser(owner.token);
+  const read = await asOwner(`subscription_payments?business_id=eq.${biz.id}`);
+  const rows = read.ok ? await read.json() : [];
+  ok(rows.length === 0, "el dueño del negocio no puede leer los pagos");
+  const write = await asOwner("subscription_payments", {
+    method: "POST",
+    body: JSON.stringify({
+      business_id: biz.id, period_start: "2027-06-15", period_end: "2027-07-15",
+      amount: 0, paid_on: "2027-06-15",
+    }),
+  });
+  ok(write.status === 401 || write.status === 403, "ni registrarlos");
+  const move = await asOwner(`businesses?id=eq.${biz.id}`, {
+    method: "PATCH", body: JSON.stringify({ billing_start_date: "2030-01-01" }),
+  });
+  const [after] = await (await rest(`businesses?id=eq.${biz.id}&select=billing_start_date`)).json();
+  ok(!move.ok && after.billing_start_date === "2027-01-15", "ni mover su fecha de inicio");
+
+  await deleteBusiness(SLUG);
+  const left = await (await rest(`subscription_payments?business_id=eq.${biz.id}`)).json();
+  ok(Array.isArray(left) && left.length === 0, "al borrar el negocio se van sus pagos");
+} finally {
+  await deleteBusiness(SLUG);
+  await deleteUser(owner.uid);
+}
 
 summary();

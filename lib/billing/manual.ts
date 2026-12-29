@@ -74,7 +74,13 @@ export function billingState(input: {
 }): BillingState {
   const { startDate, payments, today } = input;
   if (!startDate) {
-    return { kind: "unset", paidUntil: null, dueDate: null, daysLeft: null, nextPeriod: null };
+    return {
+      kind: "unset",
+      paidUntil: null,
+      dueDate: null,
+      daysLeft: null,
+      nextPeriod: null,
+    };
   }
 
   const paidUntil = payments.reduce<string | null>(
@@ -84,7 +90,11 @@ export function billingState(input: {
   const dueDate = paidUntil ?? startDate;
   const daysLeft = daysBetween(today, dueDate);
   const kind: BillingKind =
-    daysLeft <= 0 ? "overdue" : daysLeft <= DUE_SOON_DAYS ? "due_soon" : "current";
+    daysLeft <= 0
+      ? "overdue"
+      : daysLeft <= DUE_SOON_DAYS
+        ? "due_soon"
+        : "current";
 
   return {
     kind,

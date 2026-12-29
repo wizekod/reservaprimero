@@ -220,6 +220,7 @@ export type Database = {
           stripe_subscription_id: string | null
           subscription_status: string | null
           timezone: string
+          billing_start_date: string | null
           trial_ends_at: string | null
           updated_at: string
         }
@@ -246,6 +247,7 @@ export type Database = {
           stripe_subscription_id?: string | null
           subscription_status?: string | null
           timezone?: string
+          billing_start_date?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -272,6 +274,7 @@ export type Database = {
           stripe_subscription_id?: string | null
           subscription_status?: string | null
           timezone?: string
+          billing_start_date?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -706,6 +709,47 @@ export type Database = {
             columns: ["staff_member_id"]
             isOneToOne: false
             referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_payments: {
+        Row: {
+          amount: number
+          business_id: string
+          created_at: string
+          id: string
+          note: string | null
+          paid_on: string
+          period_end: string
+          period_start: string
+        }
+        Insert: {
+          amount: number
+          business_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_on: string
+          period_end: string
+          period_start: string
+        }
+        Update: {
+          amount?: number
+          business_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          paid_on?: string
+          period_end?: string
+          period_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
             referencedColumns: ["id"]
           },
         ]

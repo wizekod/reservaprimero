@@ -9,6 +9,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { BusinessStatusActions } from "@/components/superadmin/business-status-actions";
 import { DeleteBusinessDialog } from "@/components/superadmin/delete-business-dialog";
+import { BillingBadge } from "@/components/superadmin/billing/billing-badge";
+import { formatDate, formatMoney } from "@/lib/billing/format";
 
 export const metadata: Metadata = { title: "Plataforma · ReservaPrimero" };
 
@@ -23,7 +25,7 @@ const STATUS_LABEL: Record<string, string> = {
   suspended: "Suspendido",
 };
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value: string | number }) {
   return (
     <Card>
       <CardHeader className="pb-2">
@@ -60,7 +62,10 @@ export default async function SuperadminPage() {
         <Metric label="En prueba" value={metrics.trial} />
         <Metric label="Suspendidos" value={metrics.suspended} />
         <Metric label="Citas" value={metrics.appointments} />
-        <Metric label="MRR estimado" value={metrics.mrr} />
+        <Metric
+          label="Cobrado este mes"
+          value={formatMoney(metrics.collectedThisMonth)}
+        />
       </div>
 
       <div className="overflow-x-auto rounded-lg border">
@@ -70,6 +75,8 @@ export default async function SuperadminPage() {
               <th className="px-3 py-2 font-medium">Negocio</th>
               <th className="px-3 py-2 font-medium">Estado</th>
               <th className="px-3 py-2 font-medium">Plan</th>
+              <th className="px-3 py-2 font-medium">Pagado hasta</th>
+              <th className="px-3 py-2 font-medium">Cobro</th>
               <th className="px-3 py-2 font-medium">Citas</th>
               <th className="px-3 py-2" />
             </tr>
@@ -77,7 +84,10 @@ export default async function SuperadminPage() {
           <tbody className="divide-y">
             {businesses.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
+                <td
+                  colSpan={7}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
                   Aún no hay negocios.
                 </td>
               </tr>
@@ -85,7 +95,12 @@ export default async function SuperadminPage() {
               businesses.map((b) => (
                 <tr key={b.id}>
                   <td className="px-3 py-2">
-                    <div className="font-medium">{b.name}</div>
+                    <Link
+                      href={`/superadmin/negocios/${b.id}`}
+                      className="font-medium underline-offset-2 hover:underline"
+                    >
+                      {b.name}
+                    </Link>
                     <a
                       href={`/${b.slug}`}
                       className="text-xs text-muted-foreground underline underline-offset-2"
@@ -103,12 +118,26 @@ export default async function SuperadminPage() {
                   <td className="px-3 py-2 text-muted-foreground">
                     {b.planName ?? "—"}
                   </td>
-                  <td className="px-3 py-2 tabular-nums">{b.appointmentCount}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                    {b.billing.paidUntil
+                      ? formatDate(b.billing.paidUntil)
+                      : "—"}
+                  </td>
+                  <td className="px-3 py-2">
+                    <BillingBadge state={b.billing} />
+                  </td>
+                  <td className="px-3 py-2 tabular-nums">
+                    {b.appointmentCount}
+                  </td>
                   <td className="px-3 py-2">
                     <div className="flex justify-end gap-1">
                       <BusinessStatusActions id={b.id} status={b.status} />
                       {b.status === "suspended" && (
-                        <DeleteBusinessDialog id={b.id} name={b.name} slug={b.slug} />
+                        <DeleteBusinessDialog
+                          id={b.id}
+                          name={b.name}
+                          slug={b.slug}
+                        />
                       )}
                     </div>
                   </td>

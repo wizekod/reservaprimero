@@ -2,6 +2,8 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BusinessStatus } from "@/lib/supabase/database.types";
+import type { BillingState } from "@/lib/billing/manual";
+import { billingStates, collectedThisMonth } from "@/lib/superadmin/billing";
 
 export type AdminBusinessRow = {
   id: string;
@@ -13,6 +15,7 @@ export type AdminBusinessRow = {
   trialEndsAt: string | null;
   createdAt: string;
   appointmentCount: number;
+  billing: BillingState;
 };
 
 export async function listBusinessesForAdmin(): Promise<AdminBusinessRow[]> {
@@ -22,7 +25,7 @@ export async function listBusinessesForAdmin(): Promise<AdminBusinessRow[]> {
     admin
       .from("businesses")
       .select(
-        "id, name, slug, status, plan_id, subscription_status, trial_ends_at, created_at",
+        "id, name, slug, status, plan_id, subscription_status, trial_ends_at, billing_start_date, created_at",
       )
       .order("created_at", { ascending: false }),
     admin.from("subscription_plans").select("id, name"),
@@ -31,15 +34,18 @@ export async function listBusinessesForAdmin(): Promise<AdminBusinessRow[]> {
   const planName = new Map((plans ?? []).map((p) => [p.id, p.name]));
 
   const rows = businesses ?? [];
-  const counts = await Promise.all(
-    rows.map(async (b) => {
-      const { count } = await admin
-        .from("appointments")
-        .select("id", { count: "exact", head: true })
-        .eq("business_id", b.id);
-      return count ?? 0;
-    }),
-  );
+  const [states, counts] = await Promise.all([
+    billingStates(rows),
+    Promise.all(
+      rows.map(async (b) => {
+        const { count } = await admin
+          .from("appointments")
+          .select("id", { count: "exact", head: true })
+          .eq("business_id", b.id);
+        return count ?? 0;
+      }),
+    ),
+  ]);
 
   return rows.map((b, i) => ({
     id: b.id,
@@ -51,6 +57,7 @@ export async function listBusinessesForAdmin(): Promise<AdminBusinessRow[]> {
     trialEndsAt: b.trial_ends_at,
     createdAt: b.created_at,
     appointmentCount: counts[i]!,
+    billing: states.get(b.id)!,
   }));
 }
 
@@ -75,17 +82,7 @@ export async function getPlatformMetrics() {
     countWhere("suspended"),
   ]);
 
-  // MRR estimado: nº de negocios con suscripción activa × precio del plan Premium.
-  const { data: premium } = await admin
-    .from("subscription_plans")
-    .select("price")
-    .eq("name", "Premium")
-    .maybeSingle();
-  const { count: paying } = await admin
-    .from("businesses")
-    .select("id", { count: "exact", head: true })
-    .in("subscription_status", ["active", "trialing"]);
-  const mrr = Math.round((paying ?? 0) * Number(premium?.price ?? 0));
+  const collected = await collectedThisMonth();
 
   return {
     total,
@@ -93,7 +90,7 @@ export async function getPlatformMetrics() {
     trial,
     suspended,
     appointments: appointments ?? 0,
-    mrr,
+    collectedThisMonth: collected,
   };
 }
 

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getProfile } from "@/lib/auth/dal";
+import { isSuperadmin } from "@/lib/superadmin/auth";
 import { getStripe } from "@/lib/stripe/client";
 import { MEDIA_BUCKET, type MediaKind } from "@/lib/storage/media";
 import type { BusinessStatus } from "@/lib/supabase/database.types";
@@ -12,10 +12,7 @@ import { emptyToUndefined, type FormState } from "@/lib/forms";
 
 type Result = { ok: boolean; error?: string };
 
-async function assertSuperadmin(): Promise<boolean> {
-  const profile = await getProfile();
-  return profile?.role === "superadmin";
-}
+const assertSuperadmin = isSuperadmin;
 
 const STATUSES: BusinessStatus[] = ["active", "suspended", "trial"];
 
