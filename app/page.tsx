@@ -490,6 +490,7 @@ export default async function Home() {
               ? [
                   "Reservas ilimitadas",
                   ...(features.whatsapp === true ? ["Confirmación y recordatorios por WhatsApp"] : []),
+                  "Sitio web personalizado con dominio propio",
                   "Todo lo del plan Gratis",
                 ]
               : [
